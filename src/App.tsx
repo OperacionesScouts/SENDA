@@ -12,6 +12,15 @@ import { CertificateDesigner } from './components/CertificateDesigner';
 import { ReportHistory } from './components/ReportHistory';
 import { SuperadminLoginModal } from './components/SuperadminLoginModal';
 import { ShieldAlert, Lock } from 'lucide-react';
+import { 
+  subscribeToReports, 
+  saveReportToFirestore, 
+  deleteReportFromFirestore,
+  subscribeToActiveForm,
+  saveFormToFirestore,
+  subscribeToCertificateTemplate,
+  saveCertificateTemplateToFirestore
+} from './lib/firebase';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<AppView>('fill');
@@ -22,7 +31,7 @@ export default function App() {
   const [isSuperAdminModalOpen, setIsSuperAdminModalOpen] = useState<boolean>(false);
   const [pendingView, setPendingView] = useState<AppView | null>(null);
 
-  // Active form state loaded from localStorage
+  // Active form state loaded from localStorage & synced with Firestore
   const [form, setForm] = useState<ScoutForm>(() => {
     try {
       const saved = localStorage.getItem('senda_scout_form');
@@ -32,7 +41,7 @@ export default function App() {
     }
   });
 
-  // Certificate template config state
+  // Certificate template config state loaded from localStorage & synced with Firestore
   const [certificateTemplate, setCertificateTemplate] = useState<CertificateTemplateConfig>(() => {
     try {
       const saved = localStorage.getItem('senda_certificate_template');
@@ -42,6 +51,64 @@ export default function App() {
     }
   });
 
+  // Reports state loaded from localStorage & synced with Firestore
+  const [activeReport, setActiveReport] = useState<EvaluationReport | null>(null);
+  const [reportHistory, setReportHistory] = useState<EvaluationReport[]>(() => {
+    try {
+      const saved = localStorage.getItem('senda_report_history');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+
+  // -------------------------------------------------------------
+  // Real-time Firebase Firestore Sync for Multidevice usage
+  // -------------------------------------------------------------
+  useEffect(() => {
+    // 1. Subscribe to reports from Firestore
+    const unsubReports = subscribeToReports((cloudReports) => {
+      if (cloudReports && cloudReports.length > 0) {
+        setReportHistory(cloudReports);
+        try {
+          localStorage.setItem('senda_report_history', JSON.stringify(cloudReports));
+        } catch (e) {
+          console.error('Error caching cloud reports:', e);
+        }
+      }
+    });
+
+    // 2. Subscribe to active form from Firestore
+    const unsubForm = subscribeToActiveForm((cloudForm) => {
+      if (cloudForm && cloudForm.id) {
+        setForm(cloudForm);
+        try {
+          localStorage.setItem('senda_scout_form', JSON.stringify(cloudForm));
+        } catch (e) {
+          console.error('Error caching cloud form:', e);
+        }
+      }
+    });
+
+    // 3. Subscribe to certificate template from Firestore
+    const unsubCert = subscribeToCertificateTemplate((cloudCert) => {
+      if (cloudCert && cloudCert.fields) {
+        setCertificateTemplate(cloudCert);
+        try {
+          localStorage.setItem('senda_certificate_template', JSON.stringify(cloudCert));
+        } catch (e) {
+          console.error('Error caching cloud certificate config:', e);
+        }
+      }
+    });
+
+    return () => {
+      unsubReports();
+      unsubForm();
+      unsubCert();
+    };
+  }, []);
+
   const handleSaveCertificateTemplate = (newConfig: CertificateTemplateConfig) => {
     setCertificateTemplate(newConfig);
     try {
@@ -49,6 +116,8 @@ export default function App() {
     } catch (e) {
       console.error('Error saving certificate template to localStorage:', e);
     }
+    // Save to Firestore for multidevice access
+    saveCertificateTemplateToFirestore(newConfig);
   };
 
   // Group metadata state
@@ -58,17 +127,6 @@ export default function App() {
     region: '',
     groupChief: '',
     date: new Date().toISOString().split('T')[0]
-  });
-
-  // Reports state loaded from localStorage
-  const [activeReport, setActiveReport] = useState<EvaluationReport | null>(null);
-  const [reportHistory, setReportHistory] = useState<EvaluationReport[]>(() => {
-    try {
-      const saved = localStorage.getItem('senda_report_history');
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
-      return [];
-    }
   });
 
   // Navigation Guard for Superadmin Views
@@ -101,11 +159,11 @@ export default function App() {
     }
   };
 
-  // Handlers
+  // Handlers with Firestore integration
   const handleCompleteEvaluation = (report: EvaluationReport) => {
     setActiveReport(report);
     setReportHistory((prev) => {
-      const updated = [report, ...prev];
+      const updated = [report, ...prev.filter((r) => r.id !== report.id)];
       try {
         localStorage.setItem('senda_report_history', JSON.stringify(updated));
       } catch (e) {
@@ -113,6 +171,10 @@ export default function App() {
       }
       return updated;
     });
+
+    // Save report to Firestore for real-time multidevice sync
+    saveReportToFirestore(report);
+
     setCurrentView('results');
   };
 
@@ -123,6 +185,10 @@ export default function App() {
     } catch (e) {
       console.error('Error saving custom form to localStorage:', e);
     }
+
+    // Save form to Firestore for real-time multidevice sync
+    saveFormToFirestore(newForm);
+
     setCurrentView('fill');
     setFillStep(1);
   };
@@ -142,6 +208,10 @@ export default function App() {
       }
       return updated;
     });
+
+    // Delete from Firestore
+    deleteReportFromFirestore(reportId);
+
     if (activeReport?.id === reportId) {
       setActiveReport(null);
     }

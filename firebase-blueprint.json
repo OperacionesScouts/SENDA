@@ -1,0 +1,76 @@
+{
+  "entities": {
+    "reports": {
+      "title": "Reportes de Evaluación",
+      "description": "Historial de evaluaciones de grupos scout",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "groupData": {
+          "type": "object"
+        },
+        "answers": {
+          "type": "object"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "maxPoints": {
+          "type": "number"
+        },
+        "percentage": {
+          "type": "number"
+        },
+        "comments": {
+          "type": "string"
+        },
+        "submittedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "groupData",
+        "answers",
+        "totalPoints",
+        "maxPoints",
+        "percentage"
+      ]
+    },
+    "forms": {
+      "title": "Formulario Activo",
+      "description": "Configuración del formulario de evaluación",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "array"
+        },
+        "questions": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "certificate_configs": {
+      "title": "Configuración de Reconocimientos",
+      "description": "Plantilla para diplomas y certificaciones",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
