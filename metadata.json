@@ -1,0 +1,6 @@
+{
+  "name": "SENDA - Nivel Grupo",
+  "description": "Sistema de evaluación e inspección oficial para Grupos Scouts - SENDA Nivel Grupo, con formulario interactivo, resultados gráficos, reportes PDF y envío por correo electrónico.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
